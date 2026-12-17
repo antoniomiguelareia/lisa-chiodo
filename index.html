@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lisa Chiodo</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..1000&family=DM+Serif+Display:ital@1&family=Yellowtail&display=swap" rel="stylesheet">
+<link href="grit.css" rel="stylesheet">
+<link href="content.css" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; grid-template-columns: 1fr 290px; font: 14px/1.4 'DM Sans', sans-serif; color: #1b1917; background: #d9d6d0; overflow: hidden; }
+  body:not(.editing) { grid-template-columns: 1fr; grid-template-rows: minmax(40px, auto) 1fr; }
+  body:not(.editing) aside, .editing #bar { display: none; }
+  body:not(.editing) #work { padding: 0; }
+  /* The version to send people (make-share.mjs): only the website, no editor */
+  body.share { grid-template-rows: 1fr; background: var(--page, #0b0909); } .share #bar { display: none; } .share #fit { box-shadow: none; }
+  .share.tall { display: block; height: auto; overflow: visible; } .share.tall #work { display: block; }
+  #note { font-size: 13px; padding: 4px 10px; border-radius: 5px; background: #ffe14a; color: #1b1917; white-space: nowrap; }
+  #bar { display: flex; align-items: center; gap: 6px; padding: 4px 12px; background: #fbfaf8; }
+  #bar span { margin-right: auto; }
+  #bar i { width: 14px; }
+  #bar button { padding: 3px 9px; white-space: nowrap; }
+  #bar, .options { font-size: 13px; }
+  .options { display: flex; gap: 5px 12px; flex-wrap: wrap; } .options div { display: flex; align-items: center; gap: 4px; } .options label { display: flex; align-items: center; gap: 5px; margin: 0 0 0 4px; } .options input { width: 90px; } aside .options div { flex-wrap: wrap; } #bar .options span { margin: 0; } aside .options { flex-direction: column; } aside .options span { width: 84px; }
+  #work { position: relative; display: grid; place-items: center; padding: 28px; min-width: 0; min-height: 0; }
+  #fit { position: relative; box-shadow: 0 2px 18px #0003; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; user-select: none; -webkit-user-select: none; }
+  #stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #sBack { z-index: 2; } .block:not(.b-window) { z-index: 3; } .b-window { z-index: 4; } #sSolid, #sFront { z-index: 5; } .block.front.front { z-index: 6; } #sHandles { z-index: 7; }
+  .editing #stage { touch-action: none; cursor: default; }
+  .editing .block > * { pointer-events: none; }
+  .editing .block { cursor: grab; }
+  #sSolid, body:not(.editing) #sBack, body:not(.editing) #sFront, #sHandles { pointer-events: none; }
+  #sHandles [data-h], #sHandles [data-spin], #sHandles [data-size], #sHandles [data-corner] { pointer-events: all; }
+  .handle { fill: #fff; stroke: #1565ff; cursor: grab; }
+  .handle.sel { fill: #1565ff; }
+  .spin { fill: #ffe14a; stroke: #1b1917; cursor: crosshair; }
+  .corner { fill: #ffe14a; stroke: #1b1917; cursor: move; }
+  .size { fill: #fff; stroke: #1565ff; cursor: nwse-resize; }
+  .arm, .outline { stroke: #1565ff; fill: none; }
+  aside { background: #fbfaf8; border-left: 1px solid #c4c0b8; padding: 18px; overflow-y: auto; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  h2 { font-size: 13px; margin: 22px 0 8px; }
+  p { margin: 0 0 8px; color: #5c5750; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 500; padding: 7px 11px; border: 1px solid #a9a49b; border-radius: 5px; background: #fff; color: inherit; cursor: pointer; }
+  button:hover { border-color: #1b1917; }
+  button[aria-pressed=true] { background: #1b1917; color: #fff; border-color: #1b1917; }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid #1565ff; outline-offset: 2px; }
+  label { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; margin: 7px 0; }
+  label.check { grid-template-columns: 18px 1fr; }
+  label.check input { margin: 0; }
+  input[type=text] { font: inherit; width: 100%; padding: 6px 8px; border: 1px solid #a9a49b; border-radius: 5px; text-transform: uppercase; }
+  input[type=range] { width: 100%; }
+  .sw { width: 30px; height: 30px; padding: 0; border-radius: 50%; }
+  .sw[aria-pressed=true] { box-shadow: 0 0 0 2px #fbfaf8, 0 0 0 4px #1b1917; }
+  input[type=color] { width: 44px; height: 30px; padding: 2px; border: 1px solid #a9a49b; border-radius: 5px; background: #fff; }
+  #msg { min-height: 1.4em; margin-top: 8px; color: #1b1917; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<div id="bar"><button data-s="night">Orange on black</button><button data-s="paper">Black on orange</button><i></i><div class="options"></div><i style="margin-left:auto"></i><a id="note" hidden>Play videos here</a><button data-l="desktop">Desktop</button><button data-l="phone">Phone</button><button data-m="edit">Edit layout</button></div>
+<main id="work"><div id="fit"><div id="stage"><div id="ground"></div><svg id="sBack" class="ink"></svg><svg id="sSolid"></svg><svg id="sFront" class="ink"></svg><svg id="sHandles"></svg></div></div></main>
+<aside>
+  <h1>Figure poser</h1>
+  <p>Drag the circles to bend her. Drag body parts and content to move them. Yellow dots rotate.</p>
+  <div class="row" id="modes"><button data-m="edit">Edit</button><button data-m="try">Preview</button></div>
+  <div class="row" id="layouts" style="margin-top:6px"><button data-l="desktop">Desktop</button><button data-l="phone">Phone</button></div>
+
+  <h2 id="selName">Nothing selected</h2>
+  <div id="selCtl"></div>
+
+  <h2>Content on the page</h2>
+  <div id="blocks"></div>
+
+  <h2>Open window</h2>
+  <div class="row" id="opens"></div>
+
+  <h2>Words on the legs</h2>
+  <div id="words"></div>
+
+  <h2>Try things</h2>
+  <div class="options"></div>
+
+  <h2>Texture</h2>
+  <div class="row" id="grit"><button data-g="0">Clean</button><button data-g="1">Light</button><button data-g="2">Heavy</button></div>
+
+  <h2>Colours</h2>
+  <div class="row" id="schemes"><button data-s="night">Orange on black</button><button data-s="paper">Black on orange</button></div>
+  <p style="margin:10px 0 6px">Background on its own</p>
+  <div class="row" id="colors"></div>
+
+  <h2>Undo and save</h2>
+  <div class="row">
+    <button id="undo">Undo</button><button id="redo">Redo</button><button id="reset">Start over</button>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <button id="save">Save</button><button id="load">Open a pose file</button><button id="png">Export figure PNG</button><button id="svg">Export figure SVG</button>
+  </div>
+  <input type="file" id="file" accept=".json" hidden>
+  <div id="msg" role="status"></div>
+</aside>
+<script>window.SHARE = true;</script>
+<script src="parts.js"></script>
+<script src="shapes.js"></script>
+<script src="poses.js"></script>
+<script src="figure.js"></script>
+<script src="content.js"></script>
+<script>
+const $ = (s) => document.querySelector(s), $$ = (s) => document.querySelectorAll(s), clone = (o) => JSON.parse(JSON.stringify(o));
+const KEY = 'lisa-figure-poser-v4', OLD_KEY = 'lisa-figure-poser-v3', { BLOCKS, SECTIONS, HOME } = Content;
+let poses = clone(window.POSES), layout = 'desktop', mode = 'try', open = HOME, sel = null, past = [], future = [];
+const P = () => poses[layout];
+
+const PARTS4 = ['bust', 'hand', 'bootA', 'bootB'], JOINTS = ['elbow', 'waist', 'hip', 'kneeA', 'kneeB'];
+const NAMES = { bust: 'Head and jacket', hand: 'Hand and trumpet', bootA: 'Front boot', bootB: 'Back boot', elbow: 'Elbow', waist: 'Waist', hip: 'Hips', kneeA: 'Front knee', kneeB: 'Back knee' };
+const LIMB = { arm: 'Arm', torso: 'Torso', legA: 'Front leg', legB: 'Back leg' };
+// which limb thickness each joint controls: [limb, index]
+const THICK = { elbow: [['arm', 1]], waist: [['torso', 1]], hip: [['torso', 2], ['legA', 0], ['legB', 0]], kneeA: [['legA', 1]], kneeB: [['legB', 1]], bootA: [['legA', 2]], bootB: [['legB', 2]], bust: [['torso', 0], ['arm', 0]], hand: [['arm', 2]] };
+const BEND = { elbow: 'arm', waist: 'torso', kneeA: 'legA', kneeB: 'legB' };
+// Looks to switch between while deciding. The first value is the one used until another is picked; both layouts share it.
+const OPTIONS = {
+  ground: ['Background', { gritty: 'Gritty', flat: 'Flat' }], // how strong the grit is: GRIT below
+  box: ['Box', { black: 'Black', cream: 'Cream', orange: 'Orange' }],
+  solid: ['Lisa', { filled: 'Filled', clear: 'See-through' }],
+  links: ['Links', { icons: 'Icons', words: 'Words' }],
+};
+const GRIT = 60, strength = (p) => (Number.isFinite(p.strength) ? Math.min(100, Math.max(0, p.strength)) : GRIT);
+const opt = (p, k) => (Object.hasOwn(OPTIONS[k][1], p[k] ?? '') ? p[k] : Object.keys(OPTIONS[k][1])[0]);
+// On the phone the opening section has its own smaller window, so the menu stays in view below it
+const W = (p) => (open === HOME && p.blocks.home) || p.blocks.window;
+const SCHEMES = { night: { bg: '#0b0909', ink: '#ff5314' }, paper: { bg: '#ff5314', ink: '#000000' } };
+const COLORS = { Black: '#0b0909', Orange: '#ff5314', Cream: '#f6efe6', Yellow: '#ffc928', Pink: '#f2a0b5', Blue: '#7fb2e5', Green: '#8fb63c', White: '#ffffff' };
+const isBlock = (n) => !!n && n in BLOCKS, item = (n) => (n === 'window' ? W(P()) : isBlock(n) ? P().blocks[n] : P()[n]);
+
+// ---- Checking and upgrading saved files ----
+const num = (o, ks) => !!o && ks.every((k) => Number.isFinite(o[k]));
+function validLayout(p) {
+  const limb = (l) => l?.w?.length === 3 && l.w.every(Number.isFinite) && (l.corner === undefined || Number.isFinite(l.corner));
+  const leg = (l) => limb(l) && l.words?.length === 2 && l.words.every((t) => typeof t === 'string') && num(l, ['size']);
+  return num(p, ['w', 'h']) && /^#[0-9a-f]{6}$/i.test(p.bg) && /^#[0-9a-f]{6}$/i.test(p.ink ?? '#000000') && Number.isFinite(p.line ?? 0) && PARTS4.every((n) => num(p[n], ['x', 'y', 'r', 's'])) && JOINTS.every((n) => num(p[n], ['x', 'y'])) && leg(p.legA) && leg(p.legB) && limb(p.arm) && limb(p.torso)
+    && (!p.blocks || Object.values(p.blocks).every((b) => num(b, ['x', 'y', 'w', 'h', 'r']) && (b.pts === undefined || ((b.pts?.length === 4 || b.pts?.length === 5) && b.pts.every((z) => z?.length === 2 && z.every(Number.isFinite))))));
+}
+function read(s) { // returns both layouts, or null if the file isn't a saved pose
+  const out = {}; s = s?.home ?? s; // files from the second version had a "home" page
+  for (const l of ['desktop', 'phone']) {
+    const p = s?.[l], blocks = clone(window.POSES[l].blocks); if (!validLayout(p)) return null;
+    // content positions only carry over from this version of the page; the figure always does
+    const same = p.rev === 7 || p.rev === 6, // 6 is the same page with the phone's menu and guest list button elsewhere
+      { line, bg, ink, rev } = window.POSES[l];
+    if (same) for (const n of Object.keys(blocks)) if (p.blocks?.[n] && !(p.rev === 6 && l === 'phone' && (n === 'menu' || n === 'list'))) blocks[n] = clone(p.blocks[n]);
+    out[l] = { ...clone(p), blocks, ...(same ? { rev } : { line, bg, ink, rev }) };
+  }
+  return out;
+}
+const SHARE = !!window.SHARE; // true in the version made for sending to people
+if (window.SAVED) poses = read(window.SAVED) ?? poses;
+if (!SHARE) try { poses = read(JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY))) ?? poses; } catch {}
+
+// ---- Drawing ----
+const rot = (x, y, d) => { const a = d * Math.PI / 180; return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; };
+const unit = () => (layout === 'desktop' ? 1 : .55);
+const spinAt = (n) => { const o = item(n), d = isBlock(n) ? o.h / 2 + 26 * unit() : layout === 'desktop' ? 85 : 42, [x, y] = rot(0, -d, o.r); return [o.x + x, o.y + y]; };
+function handles(p) {
+  const k = unit(), R = 9 * k, sw = 2.5 * k; let s = '';
+  const spin = (n) => { const [x, y] = spinAt(n), o = item(n); return `<path class="arm" d="M${o.x} ${o.y}L${x} ${y}" stroke-width="${sw}"/><circle class="spin" data-spin="${n}" cx="${x}" cy="${y}" r="${R * .85}" stroke-width="${sw * .7}"/>`; };
+  if (isBlock(sel) && (sel === 'window' ? open : p.blocks[sel].on)) {
+    const b = p.blocks[sel], [cx, cy] = rot(b.w / 2, b.h / 2, b.r), fit = sel === 'window' && shape(p);
+    if (fit) s += `<polygon class="outline" points="${fit.points.map((q) => q.join()).join(' ')}" stroke-width="${sw}"/>` + grips(fit).map(([x, y], i) => `<rect class="corner" data-corner="${i}" x="${x - R * 1.3}" y="${y - R * 1.3}" width="${R * 2.6}" height="${R * 2.6}" stroke-width="${sw}"/>`).join('');
+    else s += `<rect class="outline" x="${-b.w / 2}" y="${-b.h / 2}" width="${b.w}" height="${b.h}" stroke-width="${sw}" transform="translate(${b.x} ${b.y}) rotate(${b.r})"/>` + spin(sel)
+      + `<rect class="size" data-size="${sel}" x="${b.x + cx - R}" y="${b.y + cy - R}" width="${2 * R}" height="${2 * R}" stroke-width="${sw}"/>`;
+  }
+  for (const n of PARTS4) if (sel === n) s += spin(n);
+  for (const n of [...JOINTS, ...PARTS4]) { const R2 = R + sw, x = Math.min(Math.max(p[n].x, R2), p.w - R2), y = Math.min(Math.max(p[n].y, R2), p.h - R2); s += `<circle class="handle ${sel === n ? 'sel' : ''}" data-h="${n}" cx="${x}" cy="${y}" r="${R}" stroke-width="${sw}"/>`; }
+  return s;
+}
+// The window's shape: corners placed by hand, or else edges that run parallel to her limbs
+const boxPts = (b) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [b.x + i * b.w / 2, b.y + j * b.h / 2]);
+const shape = (p) => { const b = W(p); return b.pts ? Figure.byHand(b.pts) : (b.fit !== false && Figure.inside(p, b.y - b.h / 2, b.y + b.h / 2, 14 * unit())) || Figure.byHand(boxPts(b)); };
+const freeWindow = () => { const b = W(P()); if (!b.pts) { const m = shape(P()); b.pts = clone(m.bend ? [...m.corners, m.bend] : m.corners); } return b.pts; };
+const grips = (m) => [...m.corners, m.bend ?? [(m.corners[2][0] + m.corners[3][0]) / 2, (m.corners[2][1] + m.corners[3][1]) / 2]]; // the fifth is the middle of the bottom edge
+// The background colour in her shape, so nothing she is placed over shows through her face, hair or texture
+const solid = (p, fig) => (opt(p, 'solid') === 'filled' ? `<mask id="solid" maskUnits="userSpaceOnUse" x="0" y="0" width="${p.w}" height="${p.h}"><g fill="#fff">${fig.solid}</g></mask><rect width="${p.w}" height="${p.h}" fill="${p.bg}" mask="url(#solid)"/>` : '');
+let shownLayout = null, shownSection = null;
+function placeBlocks(p) {
+  const st = $('#stage');
+  if (shownLayout !== layout) { st.querySelectorAll('.block').forEach((e) => e.remove()); shownLayout = layout; }
+  for (const n of Object.keys(BLOCKS)) { // blocks are kept, not redrawn, so a playing video survives moving it
+    const b = p.blocks[n], on = n === 'window' ? !!open : b.on; let e = st.querySelector(`.b-${n}.block`);
+    if (!on) { e?.remove(); continue; }
+    if (!e) { e = document.createElement('div'); e.className = `block cell b-${n}`; e.dataset.block = n; e.innerHTML = BLOCKS[n].html(); st.append(e); if (n === 'window') shownSection = null; }
+    if (n === 'window' && shownSection !== open) { e.innerHTML = Content.sectionHtml(open); shownSection = open; }
+    e.classList.toggle('front', !!b.front);
+    const fit = n === 'window' ? shape(p) : null;
+    if (fit) { e.style.clipPath = `polygon(${fit.points.map(([x, y]) => `${x - fit.box.x}px ${y - fit.box.y}px`).join()})`; for (const [k, v] of Object.entries(fit.lean)) e.style.setProperty('--lean-' + k, `${v}px`); }
+    if (fit) Object.assign(e.style, { left: `${fit.box.x}px`, top: `${fit.box.y}px`, width: `${fit.box.r - fit.box.x}px`, height: `${fit.box.b - fit.box.y}px`, transform: '' });
+    else Object.assign(e.style, { left: `${b.x - b.w / 2}px`, top: `${b.y - b.h / 2}px`, width: `${b.w}px`, height: `${b.h}px`, transform: `rotate(${b.r}deg)` });
+    if (n === 'menu') Content.fitMenu(e);
+  }
+  // whatever an open window covers is put away, so nothing peeks out around its edges
+  const w = open && shape(p).box;
+  st.querySelectorAll('.block:not(.b-window)').forEach((e) => {
+    const b = p.blocks[e.dataset.block], over = (lo, hi, a, z) => Math.max(0, Math.min(hi, z) - Math.max(lo, a));
+    e.style.visibility = w && over(w.x, w.r, b.x - b.w / 2, b.x + b.w / 2) * over(w.y, w.b, b.y - b.h / 2, b.y + b.h / 2) > b.w * b.h * .3 && !b.front ? 'hidden' : '';
+  });
+  st.querySelectorAll('.b-menu [data-section]').forEach((b) => b.setAttribute('aria-expanded', b.dataset.section === open));
+}
+// Opens a section in the window (null goes back to the opening one) and keeps keyboard focus in a sensible place
+function show(section) {
+  const was = open; open = !section || section === open ? HOME : section; draw(); panel();
+  if (mode === 'edit') { sel = 'window'; draw(); panel(); } // so its corners can be dragged straight away
+  if (mode === 'try') (open !== HOME || was === HOME ? $('#stage .win') : $(`#stage .b-menu [data-section=${was}]`) ?? $(`#stage .b-${was} [data-section=${was}]`))?.focus({ preventScroll: true });
+}
+function draw() {
+  const p = P(), st = $('#stage'), box = $('#work'), pad = mode === 'edit' ? 56 : 0;
+  document.body.classList.toggle('editing', mode === 'edit');
+  document.body.classList.toggle('tall', SHARE && layout === 'phone'); document.body.style.setProperty('--page', p.bg);
+  const z = SHARE && layout === 'phone' ? document.documentElement.clientWidth / p.w : Math.min((box.clientWidth - pad) / p.w, (box.clientHeight - pad) / p.h); // a phone fills its width and scrolls
+  Object.assign($('#fit').style, { width: `${p.w * z}px`, height: `${p.h * z}px` });
+  Object.assign(st.style, { width: `${p.w}px`, height: `${p.h}px`, transform: `scale(${z})`, backgroundColor: p.bg }); st.style.setProperty('--bg', p.bg); st.style.setProperty('--ink', p.ink);
+  const dark = parseInt(p.bg.slice(1, 3), 16) * .3 + parseInt(p.bg.slice(3, 5), 16) * .6 + parseInt(p.bg.slice(5), 16) * .1 < 80; st.classList.toggle('night', dark); st.classList.toggle('paper', !dark);
+  for (const g of [1, 2]) st.classList.toggle(`grit-${g}`, (p.grit ?? 1) === g);
+  for (const [k, [, v]] of Object.entries(OPTIONS)) for (const n of Object.keys(v)) st.classList.toggle(`${k}-${n}`, opt(p, k) === n);
+  $('#ground').style.opacity = opt(p, 'ground') === 'gritty' ? strength(p) / 100 : 0;
+  const a = Figure.drawFigure(p, 'back'), b = Figure.drawFigure(p, 'front');
+  for (const id of ['sBack', 'sSolid', 'sFront', 'sHandles']) $('#' + id).setAttribute('viewBox', `0 0 ${p.w} ${p.h}`);
+  $('#sBack').innerHTML = a.defs + a.back; $('#sFront').innerHTML = b.defs + b.front; $('#sSolid').innerHTML = solid(p, b);
+  $('#sHandles').innerHTML = mode === 'edit' ? handles(p) : '';
+  placeBlocks(p);
+}
+
+// ---- Side panel ----
+function slider(label, min, max, step, get, set) {
+  const l = document.createElement('label'), i = document.createElement('input');
+  l.append(label, i); Object.assign(i, { type: 'range', min, max, step }); i.value = get();
+  let before = null;
+  i.oninput = () => { before ??= clone(poses); set(+i.value); draw(); };
+  i.onchange = () => { if (before) commit(before); before = null; };
+  return l;
+}
+function check(label, on, set) { const l = document.createElement('label'), i = document.createElement('input'); l.className = 'check'; i.type = 'checkbox'; i.checked = on; i.onchange = () => change(() => set(i.checked)); l.append(i, label); return l; }
+function button(label, fn) { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; return b; }
+function options() {
+  $$('.options').forEach((box) => box.replaceChildren(...Object.entries(OPTIONS).map(([k, [name, values]]) => {
+    const d = document.createElement('div'), t = document.createElement('span'); t.textContent = name; d.append(t);
+    for (const [v, label] of Object.entries(values)) { const b = button(label, () => change(() => { for (const l of Object.values(poses)) l[k] = v; })); b.dataset.o = `${k}-${v}`; b.setAttribute('aria-pressed', opt(P(), k) === v); d.append(b); }
+    if (k === 'ground' && opt(P(), k) === 'gritty') { const s = slider('Grit', 0, 100, 1, () => strength(P()), (v) => { for (const l of Object.values(poses)) l.strength = v; }); s.title = 'How strong the background grit is'; d.append(s); }
+    return d;
+  })));
+}
+function panel() {
+  options();
+  const p = P(), c = $('#selCtl'), big = layout === 'desktop';
+  const press = (q, k, v) => $$(q + ' button').forEach((b) => b.setAttribute('aria-pressed', b.dataset[k] === v));
+  press('#layouts', 'l', layout); $$('#bar [data-l]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.l === layout)); press('#modes', 'm', mode); $$('[data-s]').forEach((b) => b.setAttribute('aria-pressed', SCHEMES[b.dataset.s].bg === p.bg && SCHEMES[b.dataset.s].ink === p.ink)); press('#grit', 'g', String(p.grit ?? 1));
+  $('#selName').textContent = isBlock(sel) ? BLOCKS[sel].name : sel ? NAMES[sel] : 'Nothing selected';
+  c.replaceChildren();
+  if (!sel) c.innerHTML = '<p>Click a circle, a body part or a piece of content to adjust it.</p>';
+  else if (isBlock(sel)) {
+    const o = item(sel);
+    if (sel === 'window') {
+      const h = document.createElement('p'); h.textContent = 'Drag the yellow corners to shape it, and the yellow square in the middle of the bottom edge to bend it. Drag the inside to move it.';
+      c.append(h, check('Follow her legs by itself', !o.pts && o.fit !== false, (v) => { if (v) { delete o.pts; o.fit = true; } else freeWindow(); }));
+    } else c.append(slider('Rotation', -45, 45, 1, () => o.r, (v) => { o.r = v; }));
+    c.append(check('In front of her', !!o.front, (v) => { o.front = v; }));
+  } else {
+    if (PARTS4.includes(sel)) {
+      const o = p[sel], row = document.createElement('div'); row.className = 'row';
+      c.append(slider('Size', big ? .12 : .05, big ? .9 : .4, .005, () => o.s, (v) => { o.s = v; }), slider('Rotation', -180, 180, 1, () => o.r, (v) => { o.r = v; }), row);
+      if (sel !== 'bust') row.append(button('Line up with limb', () => change(() => { o.r = Figure.straight(p, sel); })), button('Mirror', () => change(() => { o.flip = !o.flip; })));
+    }
+    for (const [l, i] of THICK[sel]) c.append(slider(`${LIMB[l]} width`, big ? 20 : 8, big ? 260 : 110, 1, () => p[l].w[i], (v) => { p[l].w[i] = v; }));
+    if (BEND[sel]) c.append(slider('Sharp corner', 0, 1, .05, () => p[BEND[sel]].corner ?? 0, (v) => { p[BEND[sel]].corner = v; }));
+    if (sel === 'hip') c.append(check('Square hips', !!p.squareHip, (v) => { p.squareHip = v; }));
+  }
+  $('#blocks').replaceChildren(...Object.keys(BLOCKS).filter((n) => n !== 'window').map((n) => check(BLOCKS[n].name, p.blocks[n].on, (v) => { p.blocks[n].on = v; sel = v ? n : null; })));
+  $('#opens').replaceChildren(...Object.entries(SECTIONS).map(([k, v]) => { const b = button(v.name, () => show(k)); b.setAttribute('aria-pressed', k === open); return b; }));
+  const w = $('#words'); w.replaceChildren();
+  for (const [k, nm] of [['legA', 'Front'], ['legB', 'Back']]) {
+    ['thigh', 'shin'].forEach((seg, i) => {
+      const l = document.createElement('label'), t = document.createElement('input'); t.type = 'text'; t.maxLength = 16; t.value = p[k].words[i]; l.append(`${nm} ${seg}`, t);
+      let before = null;
+      t.oninput = () => { before ??= clone(poses); p[k].words[i] = t.value; draw(); };
+      t.onchange = () => { if (before) commit(before); before = null; }; w.append(l);
+    });
+    w.append(slider(`${nm} size`, .4, 1.6, .02, () => p[k].size, (v) => { p[k].size = v; }), button(`Turn ${nm.toLowerCase()} words around`, () => change(() => { p[k].flip = !p[k].flip; })));
+  }
+  w.append(slider('Gap in limbs', 0, 12, .5, () => p.line ?? 0, (v) => { p.line = v; }));
+  const col = $('#colors'); col.replaceChildren();
+  for (const [n, v] of Object.entries(COLORS)) { const b = button('', () => change(() => { p.bg = v; })); b.className = 'sw'; b.style.background = v; b.title = n; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', v === p.bg); col.append(b); }
+  const ci = document.createElement('input'); ci.type = 'color'; ci.value = p.bg; ci.setAttribute('aria-label', 'Custom colour'); let cb = null;
+  ci.oninput = () => { cb ??= clone(poses); p.bg = ci.value; draw(); }; ci.onchange = () => { if (cb) commit(cb); cb = null; panel(); }; col.append(ci);
+  $('#undo').disabled = !past.length; $('#redo').disabled = !future.length;
+}
+const store = () => { if (SHARE) return; try { localStorage.setItem(KEY, JSON.stringify(poses)); } catch {} };
+function commit(before) { past.push(before); if (past.length > 200) past.shift(); future = []; store(); $('#undo').disabled = false; $('#redo').disabled = true; }
+function change(fn) { const b = clone(poses); fn(); commit(b); draw(); panel(); }
+function step(from, to) { if (!from.length) return; to.push(poses); poses = from.pop(); store(); draw(); panel(); }
+function say(t) { $('#msg').textContent = t; }
+function go(next) { ({ layout = layout, mode = mode, open = open } = next); open ??= HOME; sel = null; draw(); panel(); }
+
+// ---- Dragging ----
+const pt = (e) => { const r = $('#stage').getBoundingClientRect(), p = P(); return [(e.clientX - r.left) * p.w / r.width, (e.clientY - r.top) * p.h / r.height]; };
+// The artwork images have big see-through areas, so check for ink before counting a click on one
+const ink = {};
+for (const [n, A] of Object.entries(PARTS)) { const i = new Image(); i.onload = () => { const k = .25, c = document.createElement('canvas'); c.width = Math.ceil(A.w * k); c.height = Math.ceil(A.h * k); const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0, c.width, c.height); ink[n] = { w: c.width, h: c.height, k, d: g.getImageData(0, 0, c.width, c.height).data }; }; i.src = A.src; }
+function inked(el, e) {
+  const A = ink[el.dataset.part]; if (!A) return true;
+  const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(el.getScreenCTM().inverse()), x = Math.round(q.x * A.k), y = Math.round(q.y * A.k);
+  for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (x + i >= 0 && y + j >= 0 && x + i < A.w && y + j < A.h && A.d[((y + j) * A.w + x + i) * 4 + 3] > 60) return true;
+  return false;
+}
+function hit(e) {
+  for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
+    const d = el.dataset ?? {};
+    if (d.corner) return ['window', 'corner', +d.corner];
+    if (d.h) return [d.h, 'move']; if (d.spin) return [d.spin, 'spin']; if (d.size) return [d.size, 'size'];
+    if (d.part && inked(el, e)) return [d.part, 'move'];
+    if (d.block) return [d.block, 'move'];
+  }
+  return null;
+}
+let drag = null;
+$('#stage').addEventListener('pointerdown', (e) => {
+  if (mode !== 'edit') return;
+  document.activeElement?.blur?.(); e.preventDefault();
+  const h = hit(e); sel = h?.[0] ?? null;
+  if (h) { drag = { n: h[0], how: h[1], i: h[2], last: pt(e), before: clone(poses), moved: false }; $('#stage').setPointerCapture(e.pointerId); }
+  draw(); panel();
+});
+$('#stage').addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const q = pt(e), o = item(drag.n), dx = q[0] - drag.last[0], dy = q[1] - drag.last[1]; drag.moved = true;
+  if (drag.how === 'spin') { let a = Math.atan2(q[1] - o.y, q[0] - o.x) * 180 / Math.PI + 90; if (a > 180) a -= 360; o.r = e.shiftKey ? Math.round(a / 15) * 15 : Math.round(a); }
+  else if (drag.how === 'size') { // the opposite corner stays where it is
+    const [lx, ly] = rot(dx, dy, -o.r), w = Math.max(40, o.w + lx), h = Math.max(24, o.h + ly), [cx, cy] = rot((w - o.w) / 2, (h - o.h) / 2, o.r);
+    o.w = w; o.h = h; o.x += cx; o.y += cy;
+  } else if (drag.how === 'corner') { const pts = freeWindow(); if (drag.i === 4) pts[4] ??= grips(shape(P()))[4]; const z = pts[drag.i], lim = (v, m) => Math.min(Math.max(v, 0), m); z[0] = lim(z[0] + dx, P().w); z[1] = lim(z[1] + dy, P().h); }
+  else if (drag.n === 'window') freeWindow().forEach((z) => { z[0] += dx; z[1] += dy; });
+  else { o.x += dx; o.y += dy; }
+  drag.last = q; draw();
+});
+const end = () => { if (!drag) return; if (drag.moved) commit(drag.before); drag = null; panel(); };
+$('#stage').addEventListener('pointerup', end); $('#stage').addEventListener('pointercancel', end);
+$('#stage').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (mode === 'try' && b) Content.act(b, show); });
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && mode === 'try' && open !== HOME) { show(null); return; }
+  const typing = e.target.matches?.('input');
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? step(future, past) : step(past, future); return; }
+  const a = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (a && sel && !typing && mode === 'edit') { e.preventDefault(); const k = e.shiftKey ? 10 : 1; change(() => { if (sel === 'window') return freeWindow().forEach((z) => { z[0] += a[0] * k; z[1] += a[1] * k; }); const o = item(sel); o.x += a[0] * k; o.y += a[1] * k; }); }
+});
+
+// ---- Saving ----
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+function svgText() { const p = P(), g = Figure.drawFigure(p); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${p.w} ${p.h}" width="${p.w}" height="${p.h}">${g.defs}${g.back}${solid(p, g)}${g.front}</svg>`; }
+function pngBlob() {
+  const p = P(), k = layout === 'desktop' ? 2 : 3, url = URL.createObjectURL(new Blob([svgText()], { type: 'image/svg+xml' }));
+  return new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = p.w * k; c.height = p.h * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(url); c.toBlob((b) => b ? ok(b) : no(new Error('empty image'))); }; i.onerror = () => no(new Error('could not draw')); i.src = url; });
+}
+$('#save').onclick = async () => {
+  const body = JSON.stringify(poses, null, 2);
+  try { if (!(await fetch('/save', { method: 'POST', body })).ok) throw 0; say('Saved in the project. Tell Claude when you want it used.'); }
+  catch { download(new Blob([body], { type: 'application/json' }), 'lisa-poses.json'); say('Saved as lisa-poses.json in your Downloads.'); }
+};
+$('#svg').onclick = () => { download(new Blob([svgText()], { type: 'image/svg+xml' }), `lisa-${layout}.svg`); say('Exported the figure with a transparent background.'); };
+$('#png').onclick = async () => { try { download(await pngBlob(), `lisa-${layout}.png`); say('Exported the figure with a transparent background.'); } catch (e) { say(`PNG export failed: ${e.message}. Try SVG.`); } };
+$('#load').onclick = () => $('#file').click();
+$('#file').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let s = null; try { s = read(JSON.parse(await f.text())); } catch {} if (!s) return say("That file isn't a saved pose."); sel = null; change(() => { poses = s; }); say(`Opened ${f.name}.`); };
+$('#undo').onclick = () => step(past, future); $('#redo').onclick = () => step(future, past);
+$('#reset').onclick = () => { sel = null; change(() => { poses[layout] = clone(window.POSES[layout]); }); say('Back to the starting version of this layout. Undo brings yours back.'); };
+$$('#layouts button, #bar [data-l]').forEach((b) => b.onclick = () => go({ layout: b.dataset.l }));
+$$('#grit button').forEach((b) => b.onclick = () => change(() => { P().grit = +b.dataset.g; }));
+$$('#modes button, #bar [data-m]').forEach((b) => b.onclick = () => go({ mode: b.dataset.m }));
+$$('[data-s]').forEach((b) => b.onclick = () => change(() => { for (const l of Object.values(poses)) Object.assign(l, SCHEMES[b.dataset.s]); }));
+const fits = () => (innerWidth < innerHeight * .8 ? 'phone' : 'desktop');
+addEventListener('resize', () => { if (SHARE) layout = fits(); draw(); }); document.fonts.ready.then(draw); document.fonts.addEventListener('loadingdone', draw); // the menu is measured, so measure again once the fonts are in
+{ const q = new URLSearchParams(location.search); go({ open: Object.hasOwn(SECTIONS, q.get('open') ?? '') ? q.get('open') : HOME, layout: q.get('layout') === 'phone' ? 'phone' : 'desktop', mode: q.get('mode') === 'edit' ? 'edit' : 'try' }); if (Object.hasOwn(SCHEMES, q.get('colours') ?? '')) { for (const l of Object.values(poses)) Object.assign(l, SCHEMES[q.get('colours')]); draw(); panel(); }
+  for (const k of Object.keys(OPTIONS)) if (q.has(k)) { for (const l of Object.values(poses)) l[k] = q.get(k); draw(); panel(); } }
+if (SHARE) { document.body.classList.add('share'); go({ layout: fits(), mode: 'try', open: HOME }); }
+// YouTube won't play in a page opened as a file, so offer the local address and take the current layout along
+if (location.protocol === 'file:') { const n = $('#note'); n.hidden = false; n.onclick = () => { n.href = `http://localhost:8123/#layout=${encodeURIComponent(JSON.stringify(poses))}`; }; n.href = 'http://localhost:8123/'; n.title = 'Opens this page, with your layout, at an address where YouTube can play'; }
+else if (!SHARE && location.hash.startsWith('#layout=')) {
+  let s = null; try { s = read(JSON.parse(decodeURIComponent(location.hash.slice(8)))); } catch {}
+  history.replaceState(null, '', location.pathname); if (s) { change(() => { poses = s; }); $('#save').click(); }
+}
+</script>
+</body>
+</html>
