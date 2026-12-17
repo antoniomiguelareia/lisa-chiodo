@@ -173,6 +173,7 @@ function read(s) { // returns both layouts, or null if the file isn't a saved po
     if (same) for (const n of Object.keys(blocks)) if (p.blocks?.[n] && !(p.rev === 6 && l === 'phone' && (n === 'menu' || n === 'list'))) blocks[n] = clone(p.blocks[n]);
     { const g = blocks.grammy; if (l === 'phone' && g.x === 188 && g.y === 798 && g.w === 176) blocks.grammy = clone(window.POSES.phone.blocks.grammy); } // never moved, so it follows the centred position
     out[l] = { ...clone(p), blocks, ...(same ? { rev } : { line, bg, ink, rev }) };
+    for (const g of ['legA', 'legB']) out[l][g].words = out[l][g].words.map((t) => (/^(slightly|sour)$/i.test(t.trim()) ? '' : t)); // an old song, taken off her legs (2026-12-16), also in layouts saved before that
   }
   return out;
 }
