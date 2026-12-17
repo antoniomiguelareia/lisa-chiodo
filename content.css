@@ -71,6 +71,7 @@
 .type { font-family: 'DM Sans', sans-serif; font-weight: 1000; letter-spacing: -.02em; line-height: .86; -webkit-text-stroke: .025em currentColor; paint-order: stroke fill; }
 .type em { font-family: 'DM Serif Display', serif; font-style: italic; font-weight: 400; letter-spacing: -.05em; font-size: 1.06em; -webkit-text-stroke-width: .022em; }
 .grit-1 .type, .grit-2 .type { filter: url(#rough); }
+:is(.grit-1, .grit-2) .win h2.type { filter: url(#rough-soft); } /* the thin slanted words in the titles looked warped at full strength */
 .grit-1 .type { mask: var(--grit-light) 0 0 / 300px no-clip; }
 .grit-2 .type { mask: var(--grit-heavy) 0 0 / 300px no-clip; }
 .grit-1 .ink { mask: var(--grit-light) 0 0 / 420px; }
