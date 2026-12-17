@@ -144,7 +144,6 @@
     return {
       defs,
       // her solid outline (front layer only), to put the background colour behind her. The limbs are a hair smaller, so no seam shows where they cross the back leg
-      behind: `<path d="${legB}"/>${image('bootB', p.bootB, window.SHAPES.bootB)}`, // the back leg's outline
       solid: `<path d="${legA}${torso}${arm}" stroke="#000" stroke-width="3"/>${['bootA', 'bust', 'hand'].map((n) => image(n, p[n], window.SHAPES[n])).join('')}`,
       back: inked(`<g mask="url(#${id}-b)"><g mask="url(#${id}-bw)"><path d="${legB}"/></g>${image('bootB', p.bootB)}</g>`),
       front: inked(`<g mask="url(#${id}-a)"><g mask="url(#${id}-aw)"><path d="${legA}"/></g>${image('bootA', p.bootA)}</g><path d="${torso}"/><g mask="url(#${id}-arm)"><path d="${arm}"/></g>${image('bust', p.bust)}${image('hand', p.hand)}`),

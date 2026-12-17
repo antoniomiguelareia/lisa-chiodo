@@ -179,3 +179,4 @@
 /* faces are near the top of the stills, so wide screens crop from the bottom */
 @container (min-width: 421px) { .b-videos img { object-position: 50% 18%; } .b-videos .play::after { top: 76%; } }
 @container (max-width: 420px) { .b-videos .menu button:last-child span { right: 22px; } }
+@container (max-width: 420px) { .b-spotify iframe { min-height: 716px; } } /* all ten songs, so nobody scrolls inside the player */
