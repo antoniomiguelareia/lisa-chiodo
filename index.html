@@ -126,6 +126,8 @@
 <script>
 const $ = (s) => document.querySelector(s), $$ = (s) => document.querySelectorAll(s), clone = (o) => JSON.parse(JSON.stringify(o));
 const KEY = 'lisa-figure-poser-v4', OLD_KEY = 'lisa-figure-poser-v3', { BLOCKS, SECTIONS, HOME } = Content;
+const OWN = Object.keys(SECTIONS).filter((k) => k !== HOME).map((k) => `box-${k}`), isBox = (n) => n === 'window' || OWN.includes(n);
+for (const n of OWN) window.POSES.phone.blocks[n] ??= clone(window.POSES.phone.blocks.window);
 let poses = clone(window.POSES), layout = 'desktop', mode = 'try', open = HOME, sel = null, past = [], future = [];
 const P = () => poses[layout];
 
@@ -146,8 +148,8 @@ const OPTIONS = {
 };
 const GRIT = 60, strength = (p) => (Number.isFinite(p.strength) ? Math.min(100, Math.max(0, p.strength)) : GRIT);
 const opt = (p, k) => (Object.hasOwn(OPTIONS[k][1], p[k] ?? '') ? p[k] : Object.keys(OPTIONS[k][1])[0]);
-// On the phone the opening section has its own smaller window, so the menu stays in view below it
-const W = (p) => (open === HOME && p.blocks.home) || p.blocks.window;
+// On the phone every section has a box of its own ("box-music"...), so each can be shaped by itself. The opening one is smaller ("home"), so the menu stays in view below it
+const W = (p) => (open === HOME ? p.blocks.home : p.blocks[`box-${open}`]) || p.blocks.window;
 const SCHEMES = { night: { bg: '#0b0909', ink: '#ff5314' }, paper: { bg: '#ff5314', ink: '#000000' } };
 const COLORS = { Black: '#0b0909', Orange: '#ff5314', Cream: '#f6efe6', Yellow: '#ffc928', Pink: '#f2a0b5', Blue: '#7fb2e5', Green: '#8fb63c', White: '#ffffff' };
 // Her colour when only the background is picked: orange if it reads well enough on it, otherwise black
@@ -171,6 +173,7 @@ function read(s) { // returns both layouts, or null if the file isn't a saved po
     const same = p.rev === 7 || p.rev === 6, // 6 is the same page with the phone's menu and guest list button elsewhere
       { line, bg, ink, rev } = window.POSES[l];
     if (same) for (const n of Object.keys(blocks)) if (p.blocks?.[n] && !(p.rev === 6 && l === 'phone' && (n === 'menu' || n === 'list'))) blocks[n] = clone(p.blocks[n]);
+    if (same && l === 'phone') for (const n of OWN) if (!p.blocks?.[n]) blocks[n] = clone(blocks.window); // saved when the sections still shared one box
     { const g = blocks.grammy; if (l === 'phone' && g.x === 188 && g.y === 798 && g.w === 176) blocks.grammy = clone(window.POSES.phone.blocks.grammy); } // never moved, so it follows the centred position
     out[l] = { ...clone(p), blocks, ...(same ? { rev } : { line, bg, ink, rev }) };
     for (const g of ['legA', 'legB']) out[l][g].words = out[l][g].words.map((t) => (/^(slightly|sour)$/i.test(t.trim()) ? '' : t)); // an old song, taken off her legs (2026-12-16), also in layouts saved before that
@@ -243,7 +246,7 @@ function placeBlocks(p) {
 }
 // Opens a section in the window (null goes back to the opening one) and keeps keyboard focus in a sensible place
 function show(section, stay) { // the same menu item twice closes it, unless it has to stay open
-  const was = open; open = !section || (section === open && !stay) ? HOME : section; draw(); panel();
+  const was = open; open = !section || (section === open && !stay) ? HOME : section; draw(); panel(); if (SHARE && layout === 'phone' && open !== was) scrollTo(0, 0); // from the Close at the end of a long section, back up to the start
   if (mode === 'edit') { sel = 'window'; draw(); panel(); } // so its corners can be dragged straight away
   if (mode === 'try') (open !== HOME || was === HOME ? $('#stage .win') : $(`#stage .b-menu [data-section=${was}]`) ?? $(`#stage .b-${was} [data-section=${was}]`))?.focus({ preventScroll: true });
 }
@@ -270,7 +273,7 @@ function toPhone(p, height) {
   const a = Math.max(p.kneeA.y, p.kneeB.y) + 40, b = Math.min(p.bootA.y, p.bootB.y) - 20, f = (y) => y + d * Math.min(1, Math.max(0, (y - a) / (b - a)));
   for (const n of [...PARTS4, ...JOINTS]) q[n].y = f(p[n].y);
   for (const [n, k] of Object.entries(q.blocks)) {
-    if (n === 'window') { k.h += d; k.y += d / 2; k.pts?.forEach((z) => { z[1] = f(z[1]); }); }
+    if (isBox(n)) { k.h += d; k.y += d / 2; k.pts?.forEach((z) => { z[1] = f(z[1]); }); }
     else if (n === 'home') { const g = d * .6, top = k.y - k.h / 2; k.pts?.forEach((z) => { z[1] += g * (z[1] - top) / k.h; }); k.h += g; k.y += g / 2; }
     else k.y = f(k.y);
   }
@@ -290,7 +293,8 @@ function grounded(p, height) {
   const q = clone(p), base = Math.ceil(soles(p)), need = open === room.section && room.tries ? room.px : -Infinity;
   const d = Math.max(Math.max(LOWEST, height || 664) - base, need); q.h = base + d; // 664: what an iPhone shows in Safari, for the preview in the editor
   for (const n of ['bootA', 'bootB']) q[n].y += d;
-  const { window: w, home: o, menu: m, list: l, grammy: g } = q.blocks; w.h += d; w.y += d / 2; g.y += d;
+  const { home: o, menu: m, list: l, grammy: g } = q.blocks; g.y += d;
+  for (const n of ['window', ...OWN]) { q.blocks[n].h += d; q.blocks[n].y += d / 2; }
   for (const n of ['social', 'intro']) if (q.blocks[n].y > p.kneeB.y) q.blocks[n].y += d;
   const top = o.y - o.h / 2 - 10, left = g.y - g.h / 2 + 6 - top - GAP * 3 - l.h, spare = left - o.h - m.h;
   if (spare < 0) { // not enough height for everything at full size: the videos and the menu shrink together
@@ -299,7 +303,7 @@ function grounded(p, height) {
   } else o.h += spare * .6;
   const gap = GAP + Math.max(0, spare) * .4 / 3; let y = top;
   for (const b of [o, m, l]) { b.y = y + b.h / 2; y += b.h + gap; }
-  for (const n of ['window', 'home']) if (q.blocks[n].pts) q.blocks[n].pts = follow(p, q, n);
+  for (const n of ['window', 'home', ...OWN]) if (q.blocks[n].pts) q.blocks[n].pts = follow(p, q, n);
   return q;
 }
 // How much of an open section doesn't fit in its box
@@ -310,7 +314,7 @@ function missing() {
 function draw() {
   document.body.classList.toggle('editing', mode === 'edit');
   const st = $('#stage'), box = $('#work'), pad = mode === 'edit' ? 56 : 0, p = mode === 'edit' ? P() : layout === 'phone' ? toPhone(P(), SHARE ? Math.floor(innerHeight * P().w / document.documentElement.clientWidth) : 0) : toScreen(P(), box.clientWidth, box.clientHeight);
-  const ground = layout === 'phone' && mode === 'try' && opt(p, 'feet') === 'ground'; st.classList.toggle('snug', ground && p.blocks.home.h < 190); document.body.classList.toggle('ground', SHARE && ground);
+  const ground = layout === 'phone' && mode === 'try' && opt(p, 'feet') === 'ground'; st.classList.toggle('long', ground && open === room.section && room.tries > 0); st.classList.toggle('snug', ground && p.blocks.home.h < 190); document.body.classList.toggle('ground', SHARE && ground);
   document.body.classList.toggle('tall', SHARE && layout === 'phone'); document.body.style.setProperty('--page', p.bg);
   const z = SHARE && layout === 'phone' ? document.documentElement.clientWidth / p.w : Math.min((box.clientWidth - pad) / p.w, (box.clientHeight - pad) / p.h); // a phone fills its width and scrolls
   Object.assign($('#fit').style, { width: `${p.w * z}px`, height: `${p.h * z}px` });
@@ -360,7 +364,7 @@ function panel() {
   else if (isBlock(sel)) {
     const o = item(sel);
     if (sel === 'window') {
-      const h = document.createElement('p'); h.textContent = 'Drag the yellow corners to shape it, and the yellow square in the middle of the bottom edge to bend it. Drag the inside to move it.';
+      const h = document.createElement('p'); h.textContent = (layout === 'phone' ? `This is the ${SECTIONS[open].name} box. Each section has its own: pick another under "Open window". ` : '') + 'Drag the yellow corners to shape it, and the yellow square in the middle of the bottom edge to bend it. Drag the inside to move it.';
       c.append(h, check('Follow her legs by itself', !o.pts && o.fit !== false, (v) => { if (v) { delete o.pts; o.fit = true; } else freeWindow(); }));
     } else c.append(slider('Rotation', -45, 45, 1, () => o.r, (v) => { o.r = v; }));
     c.append(check('In front of her', !!o.front, (v) => { o.front = v; }));
@@ -511,6 +515,13 @@ function tint() {
   wheel.oninput = () => paint(wheel.value, true); document.body.append(box);
   const want = `#${new URLSearchParams(location.search).get('bg')}`.toLowerCase(); /^#[0-9a-f]{6}$/.test(want) ? paint(want) : paint(P().bg);
 }
+// At the local address the project's own file (saved/lisa-poses.json) is the latest version, whichever browser or window saved it
+if (!SHARE && location.protocol !== 'file:' && !location.hash.startsWith('#layout=')) fetch('saved/lisa-poses.json').then(async (a) => {
+  const p = a.ok && read(await a.json()); if (!p || past.length || (versions.length && alike(versions[0].poses, p))) return;
+  versions = [{ at: Date.parse(a.headers.get('Last-Modified')) || Date.now(), poses: p }, ...versions.filter((v) => !alike(v.poses, p))].slice(0, 20);
+  for (const [k, v] of new URLSearchParams(location.search)) if (Object.hasOwn(OPTIONS, k)) for (const l of Object.values(p)) l[k] = v;
+  poses = clone(p); keep(SAVED_KEY, versions); store(); draw(); panel(); savers();
+}).catch(() => {});
 // YouTube won't play in a page opened as a file, so offer the local address and take the current layout along
 if (location.protocol === 'file:') { const n = $('#note'); n.hidden = false; n.onclick = () => { n.href = `http://localhost:8123/#layout=${encodeURIComponent(JSON.stringify(poses))}`; }; n.href = 'http://localhost:8123/'; n.title = 'Opens this page, with your layout, at an address where YouTube can play'; }
 else if (!SHARE && location.hash.startsWith('#layout=')) {

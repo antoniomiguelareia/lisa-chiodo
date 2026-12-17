@@ -39,7 +39,7 @@
     // not in the menu: opened from the guest list button. The words are from her current site.
     list: { name: 'Guest list', hidden: true, title: ['The guest', 'list.'], html: () => cell('join', `<div class="in"><p>New music, show announcements, and the occasional note from me. Straight to your inbox.</p><label>Email address<input type="email" autocomplete="email" disabled></label><button disabled>Sign up</button><small>Sign-up gets connected when the real site is built.</small></div>`) },
   };
-  const sectionHtml = (k) => `<div class="win" role="dialog" aria-label="${SECTIONS[k].name}" tabindex="-1"><header><h2 class="type">${SECTIONS[k].title[0]} <em>${SECTIONS[k].title[1]}</em></h2>${k === HOME ? '' : '<button data-act="close">Close</button>'}</header>${SECTIONS[k].html()}</div>`;
+  const sectionHtml = (k) => `<div class="win" role="dialog" aria-label="${SECTIONS[k].name}" tabindex="-1"><header><h2 class="type">${SECTIONS[k].title[0]} <em>${SECTIONS[k].title[1]}</em></h2>${k === HOME ? '' : '<button data-act="close">Close</button>'}</header>${SECTIONS[k].html()}${k === HOME ? '' : '<button class="end" data-act="close">Close</button>'}</div>`;
 
   // Pieces that can be placed on the page
   const BLOCKS = {
