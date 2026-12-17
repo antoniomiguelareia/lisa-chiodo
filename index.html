@@ -28,6 +28,10 @@
   @media (max-width: 500px) { #tint { gap: 5px; left: 8px; top: auto; bottom: 8px; padding: 4px; } #tint #tintOpen { padding: 0 5px; } }
   .saver { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } aside .saver { margin-top: 12px; } .saver em { font-style: normal; font-size: 12px; color: #6b665e; white-space: nowrap; } .saver .dirty { color: #b33a00; font-weight: 700; }
   .saver select { font: inherit; padding: 3px 6px; border: 1px solid #a9a49b; border-radius: 5px; background: #fff; color: inherit; width: 112px; } .saver .go:not(:disabled) { background: #b33a00; border-color: #b33a00; color: #fff; } .saver button:disabled { opacity: .45; cursor: default; }
+  #roll { position: absolute; inset: 0; z-index: 4; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; outline: none; mask-size: 100% 100%; } #roll::-webkit-scrollbar { display: none; } #roll > div { position: relative; }
+  .share.pinned #tint { left: auto; right: 10px; top: 41.5vw; bottom: auto; }
+  /* a thin edge in the background colour, so content sliding behind her never melts into her */
+  .pinned #sEdge { filter: drop-shadow(3px 0 0 var(--bg)) drop-shadow(-3px 0 0 var(--bg)) drop-shadow(0 3px 0 var(--bg)) drop-shadow(0 -3px 0 var(--bg)); }
   #note { font-size: 13px; padding: 4px 10px; border-radius: 5px; background: #ffe14a; color: #1b1917; white-space: nowrap; }
   #bar { display: flex; align-items: center; gap: 6px; padding: 4px 12px; background: #fbfaf8; }
   #bar span { margin-right: auto; }
@@ -39,11 +43,11 @@
   #fit { position: relative; box-shadow: 0 2px 18px #0003; overflow: hidden; }
   #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; user-select: none; -webkit-user-select: none; }
   #stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  #sBack { z-index: 2; } .block:not(.b-window) { z-index: 3; } .b-window { z-index: 4; } #sSolid, #sFront { z-index: 5; } .block.front.front { z-index: 6; } #sHandles { z-index: 7; }
+  #sBack { z-index: 2; } .block:not(.b-window) { z-index: 3; } .b-window { z-index: 4; } #sSolid, #sFront { z-index: 5; } .block.front.front { z-index: 6; } #sHandles { z-index: 7; } .pinned #sEdge, .pinned #sBack { z-index: 5; }
   .editing #stage { touch-action: none; cursor: default; }
   .editing .block > * { pointer-events: none; }
   .editing .block { cursor: grab; }
-  #sSolid, body:not(.editing) #sBack, body:not(.editing) #sFront, #sHandles { pointer-events: none; }
+  #sSolid, #sEdge, body:not(.editing) #sBack, body:not(.editing) #sFront, #sHandles { pointer-events: none; }
   #sHandles [data-h], #sHandles [data-spin], #sHandles [data-size], #sHandles [data-corner] { pointer-events: all; }
   .handle { fill: #fff; stroke: #1565ff; cursor: grab; }
   .handle.sel { fill: #1565ff; }
@@ -75,7 +79,7 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <div id="bar"><button data-s="night">Orange on black</button><button data-s="paper">Black on orange</button><i></i><div class="options"></div><i style="margin-left:auto"></i><a id="note" hidden>Play videos here</a><button data-l="desktop">Desktop</button><button data-l="phone">Phone</button><button data-m="edit">Edit layout</button><div class="saver"></div></div>
-<main id="work"><div id="fit"><div id="stage"><div id="ground"></div><svg id="sBack" class="ink"></svg><svg id="sSolid"></svg><svg id="sFront" class="ink"></svg><svg id="sHandles"></svg></div></div></main>
+<main id="work"><div id="fit"><div id="stage"><div id="ground"></div><svg id="sEdge"></svg><svg id="sBack" class="ink"></svg><svg id="sSolid"></svg><svg id="sFront" class="ink"></svg><svg id="sHandles"></svg></div></div></main>
 <aside>
   <h1>Figure poser</h1>
   <p>Drag the circles to bend her. Drag body parts and content to move them. Yellow dots rotate.</p>
@@ -140,6 +144,7 @@ const OPTIONS = {
   motion: ['Movement', { shimmer: 'Shimmer', jitter: 'Jitter', still: 'Still' }],
   box: ['Box', { black: 'Black', cream: 'Cream', orange: 'Orange' }],
   solid: ['Lisa', { filled: 'Filled', clear: 'See-through' }],
+  legs: ['Phone legs', { page: 'Scroll away', pinned: 'Stay put' }],
   links: ['Links', { icons: 'Icons', words: 'Words' }],
 };
 const GRIT = 60, strength = (p) => (Number.isFinite(p.strength) ? Math.min(100, Math.max(0, p.strength)) : GRIT);
@@ -215,12 +220,18 @@ const grips = (m) => [...m.corners, m.bend ?? [(m.corners[2][0] + m.corners[3][0
 const solid = (p, fig) => (opt(p, 'solid') === 'filled' ? `<mask id="solid" maskUnits="userSpaceOnUse" x="0" y="0" width="${p.w}" height="${p.h}"><g fill="#fff">${fig.solid}</g></mask><rect width="${p.w}" height="${p.h}" fill="${p.bg}" mask="url(#solid)"/>` : '');
 let shownLayout = null, shownSection = null;
 function placeBlocks(p) {
-  const st = $('#stage');
-  if (shownLayout !== layout) { st.querySelectorAll('.block').forEach((e) => e.remove()); shownLayout = layout; }
+  const st = $('#stage'), pin = pinned(p), kind = layout + pin; let roll = $('#roll');
+  if (shownLayout !== kind) { st.querySelectorAll('.block').forEach((e) => e.remove()); shownLayout = kind; roll?.remove(); roll = null; }
+  if (pin) {
+    if (!roll) { roll = document.createElement('div'); roll.id = 'roll'; roll.tabIndex = -1; roll.innerHTML = '<div></div>'; st.append(roll); }
+    roll.firstChild.style.height = `${p.roll}px`;
+    const cut = [p.kneeA, p.hip, p.kneeB].sort((m, n) => m.x - n.x).map((z) => `${z.x},${z.y}`).join(' '), [l, r] = [Math.min(p.kneeA.x, p.kneeB.x), Math.max(p.kneeA.x, p.kneeB.x)]; // everything below the middle of her thighs
+    roll.style.maskImage = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${p.w} ${p.h}"><polygon points="${l},${p.h} ${cut} ${r},${p.h}"/></svg>`)}")`;
+  }
   for (const n of Object.keys(BLOCKS)) { // blocks are kept, not redrawn, so a playing video survives moving it
     const b = p.blocks[n], on = n === 'window' ? !!open : b.on; let e = st.querySelector(`.b-${n}.block`);
     if (!on) { e?.remove(); continue; }
-    if (!e) { e = document.createElement('div'); e.className = `block cell b-${n}`; e.dataset.block = n; e.innerHTML = BLOCKS[n].html(); st.append(e); if (n === 'window') shownSection = null; }
+    if (!e) { e = document.createElement('div'); e.className = `block cell b-${n}`; e.dataset.block = n; e.innerHTML = BLOCKS[n].html(); (pin && n !== 'logo' ? roll.firstChild : st).append(e); if (n === 'window') shownSection = null; }
     if (n === 'window' && shownSection !== open) { e.innerHTML = Content.sectionHtml(open); shownSection = open; }
     e.classList.toggle('front', !!b.front);
     const fit = n === 'window' ? shape(p) : null;
@@ -240,7 +251,7 @@ function placeBlocks(p) {
 }
 // Opens a section in the window (null goes back to the opening one) and keeps keyboard focus in a sensible place
 function show(section, stay) { // the same menu item twice closes it, unless it has to stay open
-  const was = open; open = !section || (section === open && !stay) ? HOME : section; draw(); panel();
+  const was = open; open = !section || (section === open && !stay) ? HOME : section; if ($('#roll')) $('#roll').scrollTop = 0; draw(); panel();
   if (mode === 'edit') { sel = 'window'; draw(); panel(); } // so its corners can be dragged straight away
   if (mode === 'try') (open !== HOME || was === HOME ? $('#stage .win') : $(`#stage .b-menu [data-section=${was}]`) ?? $(`#stage .b-${was} [data-section=${was}]`))?.focus({ preventScroll: true });
 }
@@ -257,10 +268,20 @@ function toScreen(p, width, height) {
   }
   return q;
 }
+// "Stay put" on a phone: her top stays at the top of the screen and her feet at the bottom, and only her legs change length.
+// The content scrolls between her legs (#roll) and slides away behind her thighs. Scrolled to the end it sits as designed at the feet.
+const pinned = (p) => layout === 'phone' && mode === 'try' && opt(p, 'legs') === 'pinned';
+function toPhone(p, height) {
+  const h = Math.max(600, Math.round(height)), d = h - p.h, q = clone(p), a = Math.max(p.kneeA.y, p.kneeB.y) + 40, b = Math.min(p.bootA.y, p.bootB.y) - 20, f = (y) => y + d * Math.min(1, Math.max(0, (y - a) / (b - a)));
+  q.h = h; q.roll = Math.max(p.h, h); for (const n of [...PARTS4, ...JOINTS]) q[n].y = f(p[n].y);
+  if (d > 0) for (const [n, k] of Object.entries(q.blocks)) if (n !== 'logo') k.y = f(p.blocks[n].y); // a taller screen than the design: nothing to scroll, so spread out
+  return q;
+}
 function draw() {
   document.body.classList.toggle('editing', mode === 'edit');
-  const st = $('#stage'), box = $('#work'), pad = mode === 'edit' ? 56 : 0, p = mode === 'edit' ? P() : SHARE && layout === 'phone' ? { ...P(), h: P().h + 46 } : toScreen(P(), box.clientWidth, box.clientHeight); // on a phone, a little extra room at the end for the colour button
-  document.body.classList.toggle('tall', SHARE && layout === 'phone'); document.body.style.setProperty('--page', p.bg);
+  const pin = pinned(P()); document.body.classList.toggle('tall', SHARE && layout === 'phone' && !pin); document.body.classList.toggle('pinned', pin);
+  const st = $('#stage'), box = $('#work'), pad = mode === 'edit' ? 56 : 0, p = mode === 'edit' ? P() : pin ? toPhone(P(), SHARE ? box.clientHeight * P().w / box.clientWidth : 700) : SHARE && layout === 'phone' ? { ...P(), h: P().h + 46 } : toScreen(P(), box.clientWidth, box.clientHeight); // on a phone, a little extra room at the end for the colour button
+  document.body.style.setProperty('--page', p.bg);
   const z = SHARE && layout === 'phone' ? document.documentElement.clientWidth / p.w : Math.min((box.clientWidth - pad) / p.w, (box.clientHeight - pad) / p.h); // a phone fills its width and scrolls
   Object.assign($('#fit').style, { width: `${p.w * z}px`, height: `${p.h * z}px` });
   Object.assign(st.style, { width: `${p.w}px`, height: `${p.h}px`, transform: `scale(${z})`, backgroundColor: p.bg }); st.style.setProperty('--bg', p.bg); st.style.setProperty('--ink', p.ink);
@@ -269,8 +290,9 @@ function draw() {
   for (const [k, [, v]] of Object.entries(OPTIONS)) for (const n of Object.keys(v)) st.classList.toggle(`${k}-${n}`, opt(p, k) === n);
   $('#ground').style.opacity = opt(p, 'ground') === 'gritty' ? strength(p) / 100 : 0;
   const a = Figure.drawFigure(p, 'back'), b = Figure.drawFigure(p, 'front');
-  for (const id of ['sBack', 'sSolid', 'sFront', 'sHandles']) $('#' + id).setAttribute('viewBox', `0 0 ${p.w} ${p.h}`);
+  for (const id of ['sEdge', 'sBack', 'sSolid', 'sFront', 'sHandles']) $('#' + id).setAttribute('viewBox', `0 0 ${p.w} ${p.h}`);
   $('#sBack').innerHTML = a.defs + a.back; $('#sFront').innerHTML = b.defs + b.front; $('#sSolid').innerHTML = solid(p, b);
+  $('#sEdge').innerHTML = pin ? `<mask id="edge" maskUnits="userSpaceOnUse" x="0" y="0" width="${p.w}" height="${p.h}"><g fill="#fff">${b.behind}${b.solid}</g></mask><rect width="${p.w}" height="${p.h}" fill="${p.bg}" mask="url(#edge)"/>` : '';
   $('#sHandles').innerHTML = mode === 'edit' ? handles(p) : '';
   placeBlocks(p);
 }
