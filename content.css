@@ -194,3 +194,10 @@
 .snug .b-window .b-videos .play::after { width: 36px; height: 36px; }
 .snug .b-window .b-videos .play span { font-size: 9px; line-height: 1; padding: 4px 6px; }
 @container (max-width: 420px) and (max-height: 115px) { .b-videos .play span { width: 88px; overflow: hidden; white-space: nowrap; } .b-videos .play span b { display: block; } }
+/* the icons answer the pointer: a small pop, or a wiggle (switch "Icon hover") */
+.b-social svg, .b-contact nav svg { transition: transform .18s cubic-bezier(.3, 1.6, .5, 1); }
+@media (prefers-reduced-motion: no-preference) {
+  .hover-pop :is(.b-social, .b-contact nav) a:is(:hover, :focus-visible) svg { transform: scale(1.16) rotate(-7deg); }
+  .hover-wiggle :is(.b-social, .b-contact nav) a:is(:hover, :focus-visible) svg { animation: wiggle .45s ease-in-out; }
+}
+@keyframes wiggle { 25% { transform: rotate(-12deg) scale(1.08); } 55% { transform: rotate(9deg) scale(1.08); } 80% { transform: rotate(-4deg); } }
