@@ -180,3 +180,8 @@
 @container (min-width: 421px) { .b-videos img { object-position: 50% 18%; } .b-videos .play::after { top: 76%; } }
 @container (max-width: 420px) { .b-videos .menu button:last-child span { right: 22px; } }
 @container (max-width: 420px) { .b-spotify iframe { min-height: 716px; } } /* all ten songs, so nobody scrolls inside the player */
+/* short phones: the opening box drops its title, so the videos keep their size */
+.snug .b-window:has(.b-videos) > .win > header { display: none; }
+/* and the still keeps her whole face, with the play button beside it */
+.snug .b-window .play img { object-position: 50% 16%; }
+.snug .b-window .b-videos .play::after { inset: 0 0 0 auto; right: 14%; width: 40px; height: 40px; }
