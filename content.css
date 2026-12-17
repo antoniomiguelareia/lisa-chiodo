@@ -185,3 +185,5 @@
 /* and the still keeps her whole face, with the play button beside it */
 .snug .b-window .play img { object-position: 50% 16%; }
 .snug .b-window .b-videos .play::after { inset: 0 0 0 auto; right: 14%; width: 40px; height: 40px; }
+/* phone: the dates keep their height, so a short box makes her legs longer instead of squashing them into the text below */
+@container (aspect-ratio < 1.3) { .b-gigs .dates { flex: 1 0 auto; } .b-gigs .dates li { flex: 1 0 auto; min-height: 42px; } .b-gigs .side { flex: none; } }
