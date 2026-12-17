@@ -130,7 +130,7 @@
     const xy = (o) => [o.x, o.y], shoulder = place('bust', p.bust, window.PARTS.bust.shoulder);
     const arm = limb([shoulder, xy(p.elbow), xy(p.hand)], p.arm.w, { roundEnd: true, corner: p.arm.corner });
     const torso = limb([xy(p.bust), xy(p.waist), xy(p.hip)], p.torso.w, { corner: p.torso.corner });
-    const legPts = (k) => [xy(p.hip), xy(p['knee' + k]), xy(p['boot' + k])];
+    const legPts = (k) => [xy(p.hip), xy(p['knee' + k]), [p['boot' + k].x, p['boot' + k].y + (p['leg' + k].drop ?? 0)]]; // drop: ends the leg a little lower than the middle of the boot
     const A = legPts('A'), B = legPts('B'), legA = limb(A, p.legA.w, { start: p.squareHip ? 'square' : 'round', corner: p.legA.corner }), legB = limb(B, p.legB.w, { corner: p.legB.corner });
     const word = (l, pts) => [0, 1].map((i) => lettering(l.words[i], pts[i], pts[i + 1], l.w[i], l.w[i + 1], l.size, l.flip, i ? 0 : l.w[0] * 0.55)).join(''); // [thigh, shin]
     const line = p.line ?? 8, cut = (d) => (line ? `<path d="${d}"/>` : ''); // line 0: one solid body, no gaps or creases
