@@ -157,3 +157,21 @@
 
 /* keeps the gritty background's specks away from the small words */
 .ground-gritty :is(.b-intro, .b-grammy, .b-logo, .b-social) { text-shadow: 0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 4px var(--bg), 0 0 4px var(--bg); }
+
+/* ---- The grit moves. Shimmer: the specks stay put, and soft patches of them slowly fade in and out, on her and behind her.
+   Jitter: the whole print jumps between a few positions, like stop motion. Both run in steps, to look handmade and stay light on phones ---- */
+#stage { --grit: var(--grit-light); } #stage.grit-2 { --grit: var(--grit-heavy); }
+@media (prefers-reduced-motion: no-preference) {
+  .motion-shimmer:is(.grit-1, .grit-2) .ink { mask: var(--grit-cloud) 0 0 / 520px, var(--grit) 0 0 / 420px; mask-composite: add; animation: shimmer 26s steps(208) infinite; }
+  .motion-shimmer #ground { mask: linear-gradient(#000 0 0), var(--grit-cloud) 0 0 / 520px, var(--grit) 157px 211px / 420px; mask-composite: exclude, add, add; animation: shimmer-ground 26s steps(208) infinite; }
+  .motion-jitter:is(.grit-1, .grit-2) .ink { animation: jitter 1.1s steps(1) infinite; }
+  .motion-jitter #ground { animation: jitter-ground 1.1s steps(1) infinite; }
+}
+@keyframes shimmer { to { mask-position: 520px -1040px, 0 0; } }
+@keyframes shimmer-ground { to { mask-position: 0 0, -1040px 520px, 157px 211px; } }
+@keyframes jitter { 0% { mask-position: 0 0; } 25% { mask-position: 133px 71px; } 50% { mask-position: 267px 301px; } 75% { mask-position: 59px 199px; } }
+@keyframes jitter-ground { 0% { mask-position: 0 0, 157px 211px; } 25% { mask-position: 0 0, 311px 37px; } 50% { mask-position: 0 0, 23px 119px; } 75% { mask-position: 0 0, 239px 347px; } }
+
+/* faces are near the top of the stills, so wide screens crop from the bottom */
+.b-videos img { object-position: 50% 18%; }
+@container (min-width: 421px) { .b-videos .play::after { top: 76%; } }
