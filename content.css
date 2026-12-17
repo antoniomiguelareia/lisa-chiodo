@@ -152,9 +152,9 @@
 #stage.box-orange { --box: #ff5314; --text: #0b0909; --pop: #f6efe6; --btn: #0b0909; --on-btn: #ff5314; }
 .b-social a, .b-contact nav a { display: block; }
 .b-social { --hole: var(--bg); } .win { --hole: var(--box); }
-.b-social svg, .b-contact nav svg { width: 25px; height: 25px; display: block; }
+.b-social svg, .b-contact nav svg { width: var(--icon, 25px); height: var(--icon, 25px); display: block; }
 .links-icons .b-social span, .links-icons .b-contact nav span, .links-words .b-social svg, .links-words .b-contact nav svg { display: none; }
-.links-icons .b-social nav { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 10px; }
+.links-icons .b-social nav { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; margin-left: calc(var(--icon, 25px) * -.05); } /* the drawings have a little air around them already */
 /* The background is printed with the same worn texture as her body, the other way round: ink where hers has rubbed off.
    Shifted a little, so her worn spots and the specks behind her never line up and cancel out. */
 #ground { position: absolute; inset: 0; z-index: 0; pointer-events: none; background: var(--ink); mask: linear-gradient(#000 0 0), var(--grit-light) 157px 211px / 420px; mask-composite: exclude; }
