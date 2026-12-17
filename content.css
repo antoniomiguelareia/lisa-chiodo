@@ -173,5 +173,4 @@
 @keyframes jitter-ground { 0% { mask-position: 0 0, 157px 211px; } 25% { mask-position: 0 0, 311px 37px; } 50% { mask-position: 0 0, 23px 119px; } 75% { mask-position: 0 0, 239px 347px; } }
 
 /* faces are near the top of the stills, so wide screens crop from the bottom */
-.b-videos img { object-position: 50% 18%; }
-@container (min-width: 421px) { .b-videos .play::after { top: 76%; } }
+@container (min-width: 421px) { .b-videos img { object-position: 50% 18%; } .b-videos .play::after { top: 76%; } }
