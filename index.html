@@ -26,6 +26,8 @@
   #tint input { appearance: none; -webkit-appearance: none; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); } #tint input::-webkit-color-swatch-wrapper, #tint input::-webkit-color-swatch { opacity: 0; }
   #tint:not(.on) > :not(#tintOpen) { display: none; }
   @media (max-width: 500px) { #tint { gap: 5px; left: 8px; top: auto; bottom: 8px; padding: 4px; } #tint #tintOpen { padding: 0 5px; } }
+  .saver { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } aside .saver { margin-top: 12px; } .saver em { font-style: normal; font-size: 12px; color: #6b665e; white-space: nowrap; } .saver .dirty { color: #b33a00; font-weight: 700; }
+  .saver select { font: inherit; padding: 3px 6px; border: 1px solid #a9a49b; border-radius: 5px; background: #fff; color: inherit; width: 112px; } .saver .go:not(:disabled) { background: #b33a00; border-color: #b33a00; color: #fff; } .saver button:disabled { opacity: .45; cursor: default; }
   #note { font-size: 13px; padding: 4px 10px; border-radius: 5px; background: #ffe14a; color: #1b1917; white-space: nowrap; }
   #bar { display: flex; align-items: center; gap: 6px; padding: 4px 12px; background: #fbfaf8; }
   #bar span { margin-right: auto; }
@@ -72,7 +74,7 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
-<div id="bar"><button data-s="night">Orange on black</button><button data-s="paper">Black on orange</button><i></i><div class="options"></div><i style="margin-left:auto"></i><a id="note" hidden>Play videos here</a><button data-l="desktop">Desktop</button><button data-l="phone">Phone</button><button data-m="edit">Edit layout</button></div>
+<div id="bar"><button data-s="night">Orange on black</button><button data-s="paper">Black on orange</button><i></i><div class="options"></div><i style="margin-left:auto"></i><a id="note" hidden>Play videos here</a><button data-l="desktop">Desktop</button><button data-l="phone">Phone</button><button data-m="edit">Edit layout</button><div class="saver"></div></div>
 <main id="work"><div id="fit"><div id="stage"><div id="ground"></div><svg id="sBack" class="ink"></svg><svg id="sSolid"></svg><svg id="sFront" class="ink"></svg><svg id="sHandles"></svg></div></div></main>
 <aside>
   <h1>Figure poser</h1>
@@ -83,6 +85,7 @@
   <h2 id="selName">Nothing selected</h2>
   <div id="selCtl"></div>
 
+  <div class="saver"></div>
   <h2>Content on the page</h2>
   <div id="blocks"></div>
 
@@ -166,13 +169,25 @@ function read(s) { // returns both layouts, or null if the file isn't a saved po
     const same = p.rev === 7 || p.rev === 6, // 6 is the same page with the phone's menu and guest list button elsewhere
       { line, bg, ink, rev } = window.POSES[l];
     if (same) for (const n of Object.keys(blocks)) if (p.blocks?.[n] && !(p.rev === 6 && l === 'phone' && (n === 'menu' || n === 'list'))) blocks[n] = clone(p.blocks[n]);
+    { const g = blocks.grammy; if (l === 'phone' && g.x === 188 && g.y === 798 && g.w === 176) blocks.grammy = clone(window.POSES.phone.blocks.grammy); } // never moved, so it follows the centred position
     out[l] = { ...clone(p), blocks, ...(same ? { rev } : { line, bg, ink, rev }) };
   }
   return out;
 }
 const SHARE = !!window.SHARE; // true in the version made for sending to people
+// Only what is saved counts. A reload opens the last saved version; changes that were not saved are set aside under "Go back to", never lost.
+const SAVED_KEY = KEY + '-versions', ASIDE_KEY = KEY + '-aside', keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const recall = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const alike = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 if (window.SAVED) poses = read(window.SAVED) ?? poses;
-if (!SHARE) try { poses = read(JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY))) ?? poses; } catch {}
+let versions = [], aside = null; // versions: newest first, { at, poses }
+if (!SHARE) {
+  const good = (v) => { const p = v && read(v.poses); return p ? { at: v.at, poses: p } : null; };
+  versions = (recall(SAVED_KEY) ?? []).map(good).filter(Boolean); aside = good(recall(ASIDE_KEY));
+  const draft = read(recall(KEY) ?? recall(OLD_KEY));
+  if (draft && versions.length && !alike(draft, versions[0].poses)) { aside = { at: Date.now(), poses: draft }; if (keep(ASIDE_KEY, aside)) keep(KEY, versions[0].poses); }
+  poses = versions.length ? clone(versions[0].poses) : draft ?? poses;
+}
 
 // ---- Drawing ----
 const rot = (x, y, d) => { const a = d * Math.PI / 180; return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; };
@@ -213,6 +228,7 @@ function placeBlocks(p) {
     if (fit) Object.assign(e.style, { left: `${fit.box.x}px`, top: `${fit.box.y}px`, width: `${fit.box.r - fit.box.x}px`, height: `${fit.box.b - fit.box.y}px`, transform: '' });
     else Object.assign(e.style, { left: `${b.x - b.w / 2}px`, top: `${b.y - b.h / 2}px`, width: `${b.w}px`, height: `${b.h}px`, transform: `rotate(${b.r}deg)` });
     if (n === 'menu') Content.fitMenu(e);
+    if (n === 'grammy') Content.fitLines(e);
   }
   // whatever an open window covers is put away, so nothing peeks out around its edges
   const w = open && shape(p).box;
@@ -223,8 +239,8 @@ function placeBlocks(p) {
   st.querySelectorAll('.b-menu [data-section]').forEach((b) => b.setAttribute('aria-expanded', b.dataset.section === open));
 }
 // Opens a section in the window (null goes back to the opening one) and keeps keyboard focus in a sensible place
-function show(section) {
-  const was = open; open = !section || section === open ? HOME : section; draw(); panel();
+function show(section, stay) { // the same menu item twice closes it, unless it has to stay open
+  const was = open; open = !section || (section === open && !stay) ? HOME : section; draw(); panel();
   if (mode === 'edit') { sel = 'window'; draw(); panel(); } // so its corners can be dragged straight away
   if (mode === 'try') (open !== HOME || was === HOME ? $('#stage .win') : $(`#stage .b-menu [data-section=${was}]`) ?? $(`#stage .b-${was} [data-section=${was}]`))?.focus({ preventScroll: true });
 }
@@ -243,7 +259,7 @@ function toScreen(p, width, height) {
 }
 function draw() {
   document.body.classList.toggle('editing', mode === 'edit');
-  const st = $('#stage'), box = $('#work'), pad = mode === 'edit' ? 56 : 0, p = mode === 'edit' ? P() : toScreen(P(), box.clientWidth, box.clientHeight);
+  const st = $('#stage'), box = $('#work'), pad = mode === 'edit' ? 56 : 0, p = mode === 'edit' ? P() : SHARE && layout === 'phone' ? { ...P(), h: P().h + 46 } : toScreen(P(), box.clientWidth, box.clientHeight); // on a phone, a little extra room at the end for the colour button
   document.body.classList.toggle('tall', SHARE && layout === 'phone'); document.body.style.setProperty('--page', p.bg);
   const z = SHARE && layout === 'phone' ? document.documentElement.clientWidth / p.w : Math.min((box.clientWidth - pad) / p.w, (box.clientHeight - pad) / p.h); // a phone fills its width and scrolls
   Object.assign($('#fit').style, { width: `${p.w * z}px`, height: `${p.h * z}px` });
@@ -323,9 +339,25 @@ function panel() {
   $('#undo').disabled = !past.length; $('#redo').disabled = !future.length;
 }
 const store = () => { if (SHARE) return; try { localStorage.setItem(KEY, JSON.stringify(poses)); } catch {} };
-function commit(before) { past.push(before); if (past.length > 200) past.shift(); future = []; store(); $('#undo').disabled = false; $('#redo').disabled = true; }
+function commit(before) { past.push(before); if (past.length > 200) past.shift(); future = []; store(); savers(); $('#undo').disabled = false; $('#redo').disabled = true; }
+const when = (t) => { const d = new Date(t), today = d.toDateString() === new Date().toDateString(); return d.toLocaleString([], today ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+// Save, Undo and earlier versions, in the top bar and in the edit panel
+function savers() {
+  if (SHARE) return;
+  const last = versions[0], dirty = !last || !alike(poses, last.poses);
+  $$('.saver').forEach((box) => {
+    const state = document.createElement('em'); state.textContent = !last ? 'Not saved yet' : dirty ? 'Unsaved changes' : `Saved ${when(last.at)}`; state.className = dirty ? 'dirty' : '';
+    const save = button('Save', () => $('#save').click()); save.className = 'go'; save.disabled = !dirty;
+    const undo = button('Undo', () => step(past, future)); undo.disabled = !past.length;
+    const pick = document.createElement('select'); pick.setAttribute('aria-label', 'Go back to a version');
+    const list = [...versions.map((v, i) => [`Saved ${when(v.at)}${i ? '' : ' (latest)'}`, v]), ...(aside ? [[`Not saved, from ${when(aside.at)}`, aside]] : []), ['Starting version', { poses: window.POSES }]];
+    pick.append(new Option('Go back to…', ''), ...list.map(([t], i) => new Option(t, i)));
+    pick.onchange = () => { const v = list[pick.value]?.[1]; if (!v) return; if (!list.some((x) => alike(x[1].poses, poses))) { aside = { at: Date.now(), poses: clone(poses) }; keep(ASIDE_KEY, aside); } sel = null; change(() => { poses = clone(v.poses); }); };
+    box.replaceChildren(state, undo, save, pick);
+  });
+}
 function change(fn) { const b = clone(poses); fn(); commit(b); draw(); panel(); }
-function step(from, to) { if (!from.length) return; to.push(poses); poses = from.pop(); store(); draw(); panel(); }
+function step(from, to) { if (!from.length) return; to.push(poses); poses = from.pop(); store(); draw(); panel(); savers(); }
 function say(t) { $('#msg').textContent = t; }
 function go(next) { ({ layout = layout, mode = mode, open = open } = next); open ??= HOME; sel = null; draw(); panel(); }
 
@@ -390,6 +422,8 @@ function pngBlob() {
 }
 $('#save').onclick = async () => {
   const body = JSON.stringify(poses, null, 2);
+  if (!versions.length || !alike(versions[0].poses, poses)) versions = [{ at: Date.now(), poses: clone(poses) }, ...versions].slice(0, 20);
+  keep(SAVED_KEY, versions); store(); savers();
   try { if (!(await fetch('/save', { method: 'POST', body })).ok) throw 0; say('Saved in the project. Tell Claude when you want it used.'); }
   catch { download(new Blob([body], { type: 'application/json' }), 'lisa-poses.json'); say('Saved as lisa-poses.json in your Downloads.'); }
 };
@@ -404,7 +438,7 @@ $$('#grit button').forEach((b) => b.onclick = () => change(() => { P().grit = +b
 $$('#modes button, #bar [data-m]').forEach((b) => b.onclick = () => go({ mode: b.dataset.m }));
 $$('[data-s]').forEach((b) => b.onclick = () => change(() => { for (const l of Object.values(poses)) Object.assign(l, SCHEMES[b.dataset.s]); }));
 const fits = () => (innerWidth < innerHeight * .8 ? 'phone' : 'desktop');
-addEventListener('resize', () => { if (SHARE) layout = fits(); draw(); }); document.fonts.ready.then(draw); document.fonts.addEventListener('loadingdone', draw); // the menu is measured, so measure again once the fonts are in
+addEventListener('resize', () => { if (SHARE) layout = fits(); draw(); }); document.fonts.ready.then(draw); savers(); document.fonts.addEventListener('loadingdone', draw); // the menu is measured, so measure again once the fonts are in
 { const q = new URLSearchParams(location.search); go({ open: Object.hasOwn(SECTIONS, q.get('open') ?? '') ? q.get('open') : HOME, layout: q.get('layout') === 'phone' ? 'phone' : 'desktop', mode: q.get('mode') === 'edit' ? 'edit' : 'try' }); if (Object.hasOwn(SCHEMES, q.get('colours') ?? '')) { for (const l of Object.values(poses)) Object.assign(l, SCHEMES[q.get('colours')]); draw(); panel(); }
   for (const k of Object.keys(OPTIONS)) if (q.has(k)) { for (const l of Object.values(poses)) l[k] = q.get(k); draw(); panel(); } }
 if (SHARE) { document.body.classList.add('share'); go({ layout: fits(), mode: 'try', open: HOME }); tint(); }

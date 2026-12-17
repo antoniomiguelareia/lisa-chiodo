@@ -46,7 +46,7 @@
     logo: { name: 'Name', html: () => `<h1>Lisa Chiodo</h1>` },
     menu: { name: 'Menu', html: () => `<nav class="type">${Object.entries(SECTIONS).filter(([, v]) => !v.hidden).map(([k, v]) => `<button data-act="open" data-section="${k}"><span>${v.name}</span></button>`).join('')}</nav>` },
     intro: { name: 'Who she is', html: () => `<p>R&amp;B artist, vocalist &amp; trumpet player</p>` },
-    grammy: { name: 'Grammy ballot', html: () => `<p><small>69th Annual Grammy Awards / Official first-round ballot</small><strong>KIRA (Live at The Creamery)</strong><span>Best R&amp;B Solo Performance</span></p>` },
+    grammy: { name: 'Grammy ballot', html: () => `<button data-act="project" data-i="1" title="Play KIRA (Live at The Creamery)"><small><span class="ln">69th Annual Grammy Awards</span><i> / </i><span class="ln">Official first-round ballot</span></small><strong><span class="ln">KIRA (Live at The Creamery)<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0v10l9-5z"/></svg></span></strong><span class="ln">Best R&amp;B Solo Performance</span></button>` },
     social: { name: 'Social links', html: () => `<nav>${links()}</nav>` },
     list: { name: 'Guest list', html: () => `<button data-act="open" data-section="list">Join the guest list</button>` },
     window: { name: 'Window', html: () => '' },
@@ -57,8 +57,9 @@
   function ink(span) { // the drawn part of the word, without the empty space fonts leave around letters, in units of its font size
     const c = getComputedStyle(span), word = span.textContent.toUpperCase(), size = parseFloat(c.fontSize);
     pen.font = `${c.fontStyle} ${c.fontWeight} 200px ${c.fontFamily}`; const m = pen.measureText(word);
-    const left = -m.actualBoundingBoxLeft / 200, right = (m.width - m.actualBoundingBoxRight) / 200 + parseFloat(c.letterSpacing) / size, edge = parseFloat(c.webkitTextStrokeWidth) / size / 2;
-    return { left: left - edge, width: span.offsetWidth / size - left - right + edge * 2 };
+    const left = -m.actualBoundingBoxLeft / 200, right = (m.width - m.actualBoundingBoxRight) / 200 + (parseFloat(c.letterSpacing) || 0) / size, edge = parseFloat(c.webkitTextStrokeWidth) / size / 2;
+    const end = span.querySelector('svg') ? 0 : right; // a play sign at the end reaches the edge by itself
+    return { left: left - edge, width: span.offsetWidth / size - left - end + edge * 2 };
   }
   function fitMenu(box) {
     const nav = box.querySelector('nav'), W = box.clientWidth, H = box.clientHeight; let total = 0;
@@ -72,6 +73,15 @@
     nav.style.height = `${H / squeeze}px`; nav.style.transform = squeeze < 1 ? `scaleY(${squeeze})` : '';
   }
 
+  // In a narrow block (the phone) every Grammy line runs from edge to edge, like the menu
+  function fitLines(box) {
+    const tight = box.clientWidth < 260; box.classList.toggle('justified', tight);
+    box.querySelectorAll('.ln').forEach((s) => {
+      s.style.fontSize = s.style.transform = ''; if (!tight) return;
+      s.style.fontSize = '100px'; const m = ink(s); s.style.fontSize = `${box.clientWidth / m.width}px`; s.style.transform = `translateX(${-m.left}em)`;
+    });
+  }
+
   function poster(i) {
     const v = VIDEOS[i];
     return `<button class="play" data-act="play" data-i="${i}" aria-label="Play ${v.title}, ${v.note}"><img src="https://i.ytimg.com/vi/${v.id}/${v.still ?? 'hqdefault'}.jpg" alt=""><span><b>${v.title}</b> ${v.note}</span></button>`;
@@ -82,6 +92,7 @@
     const { act: a, i, section } = el.dataset, box = el.closest('.cell');
     if (a === 'open') show(section);
     if (a === 'close') show(null);
+    if (a === 'project') { show('videos', true); document.querySelector(`.b-window [data-act=video][data-i="${i}"]`)?.click(); }
     if (a === 'latest') box.innerHTML = spotify('track', LATEST.track, `${LATEST.title} on Spotify`);
     if (a === 'play' || a === 'video') {
       const v = VIDEOS[i];
@@ -90,5 +101,5 @@
       box.querySelectorAll('.menu button').forEach((b) => b.setAttribute('aria-current', b.dataset.i === i));
     }
   }
-  window.Content = { BLOCKS, SECTIONS, sectionHtml, HOME, act, fitMenu };
+  window.Content = { BLOCKS, SECTIONS, sectionHtml, HOME, act, fitMenu, fitLines };
 })();

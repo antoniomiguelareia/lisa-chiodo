@@ -127,7 +127,7 @@ window.POSES = {
    "logo": { "x": 276.0, "y": 138.0, "w": 190, "h": 46, "r": 0, "on": true, "front": false },
    "menu": { "x": 180.0, "y": 608.0, "w": 196, "h": 212, "r": 0, "on": true, "front": false },
    "intro": { "x": 290.0, "y": 42.0, "w": 150, "h": 60, "r": 0, "on": false, "front": false },
-   "grammy": { "x": 188, "y": 798, "w": 176, "h": 64, "r": 0, "on": true, "front": false },
+   "grammy": { "x": 195, "y": 798, "w": 166, "h": 56, "r": 0, "on": true, "front": false },
    "social": { "x": 150.0, "y": 760.0, "w": 100, "h": 60, "r": 0, "on": false, "front": false },
    "list": { "x": 177.0, "y": 742.0, "w": 214, "h": 32, "r": 0, "on": true, "front": false },
    "window": { "x": 184.0, "y": 504, "w": 254, "h": 512, "r": 0, "on": true, "front": false },
